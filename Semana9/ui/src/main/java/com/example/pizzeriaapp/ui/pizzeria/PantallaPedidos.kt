@@ -1,4 +1,3 @@
-
 package com.example.pizzeriaapp.ui.pizzeria
 
 import androidx.compose.foundation.horizontalScroll
@@ -15,13 +14,21 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.pizzeriaapp.model.pizzeria.Cliente
 import com.example.pizzeriaapp.model.pizzeria.EstadoPedido
+import com.example.pizzeriaapp.model.pizzeria.Pedido
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun PantallaPedidos(viewModel: PedidosViewModel) {
 
     val scope = rememberCoroutineScope()
     var mostrarFormulario by remember { mutableStateOf(false) }
+    var pedidoParaCambiarEstado by remember { mutableStateOf<Pedido?>(null) }
+    var pedidoParaVerHistorial by remember { mutableStateOf<Pedido?>(null) }
+    var pedidoParaEditar by remember { mutableStateOf<Pedido?>(null) }
+    var pedidoParaEliminar by remember { mutableStateOf<Pedido?>(null) }
 
     Column(
         modifier = Modifier
@@ -176,6 +183,160 @@ fun PantallaPedidos(viewModel: PedidosViewModel) {
                                     )
                                 }"
                             )
+
+                            // ASIGNACIÓN DE REPARTIDOR
+                            // Solo se permite mientras el pedido está en preparación.
+                            if (pedido.estado == EstadoPedido.EN_PREPARACION) {
+
+                                var mostrarRepartidores by remember(pedido.id) {
+                                    mutableStateOf(false)
+                                }
+
+                                val disponibles = viewModel.repartidores.filter {
+                                    it.disponible
+                                }
+
+                                Box {
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewModel.limpiarError()
+                                            mostrarRepartidores = true
+                                        },
+                                        enabled = !viewModel.procesando &&
+                                                disponibles.isNotEmpty()
+                                    ) {
+                                        Text(
+                                            if (pedido.repartidorId == null) {
+                                                "Asignar repartidor"
+                                            } else {
+                                                "Cambiar repartidor"
+                                            }
+                                        )
+                                    }
+
+                                    DropdownMenu(
+                                        expanded = mostrarRepartidores,
+                                        onDismissRequest = {
+                                            mostrarRepartidores = false
+                                        }
+                                    ) {
+                                        disponibles.forEach { repartidor ->
+                                            DropdownMenuItem(
+                                                text = { Text(repartidor.nombre) },
+                                                onClick = {
+                                                    mostrarRepartidores = false
+
+                                                    scope.launch {
+                                                        viewModel.asignarRepartidor(
+                                                            pedidoId = pedido.id,
+                                                            repartidorId = repartidor.id
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (disponibles.isEmpty()) {
+                                    Text(
+                                        text = "No hay repartidores disponibles. " +
+                                                "Activa uno en la pestaña Repartidores.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+
+                            // AVANZAR EL PEDIDO A SU SIGUIENTE ESTADO
+                            val siguienteEstado = when (pedido.estado) {
+                                EstadoPedido.EN_PREPARACION -> EstadoPedido.EN_CAMINO
+                                EstadoPedido.EN_CAMINO -> EstadoPedido.ENTREGADO
+                                EstadoPedido.ENTREGADO -> null
+                            }
+
+                            if (siguienteEstado != null) {
+                                val tieneRepartidor = pedido.repartidorId != null
+                                val puedeAvanzar =
+                                    pedido.estado != EstadoPedido.EN_PREPARACION || tieneRepartidor
+
+                                Button(
+                                    onClick = {
+                                        viewModel.limpiarError()
+                                        pedidoParaCambiarEstado = pedido
+                                    },
+                                    enabled = !viewModel.procesando && puedeAvanzar,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        when (siguienteEstado) {
+                                            EstadoPedido.EN_CAMINO -> "Marcar en camino"
+                                            EstadoPedido.ENTREGADO -> "Marcar entregado"
+                                            EstadoPedido.EN_PREPARACION -> "Actualizar estado"
+                                        }
+                                    )
+                                }
+
+                                if (!puedeAvanzar) {
+                                    Text(
+                                        "Debes asignar un repartidor antes de enviar el pedido.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    "Entrega completada",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+
+                            // VER REGISTRO DE LOS CAMBIOS DE ESTADO
+                            OutlinedButton(
+                                onClick = {
+                                    pedidoParaVerHistorial = pedido
+                                },
+                                enabled = !viewModel.procesando
+                            ) {
+                                Text("Ver historial")
+                            }
+
+                            // GESTIÓN SEGURA: NO MODIFICAR NI BORRAR ENTREGADOS
+                            if (pedido.estado != EstadoPedido.ENTREGADO) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewModel.limpiarError()
+                                            pedidoParaEditar = pedido
+                                        },
+                                        enabled = !viewModel.procesando
+                                    ) {
+                                        Text("Editar")
+                                    }
+
+                                    TextButton(
+                                        onClick = {
+                                            viewModel.limpiarError()
+                                            pedidoParaEliminar = pedido
+                                        },
+                                        enabled = !viewModel.procesando
+                                    ) {
+                                        Text(
+                                            "Eliminar",
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    "Pedido entregado: edición y eliminación deshabilitadas.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
                         }
                     }
                 }
@@ -223,6 +384,173 @@ fun PantallaPedidos(viewModel: PedidosViewModel) {
                 }
             }
         )
+    }
+
+    // EDITAR DATOS DE UN PEDIDO QUE AÚN NO ESTÁ ENTREGADO
+    pedidoParaEditar?.let { pedido ->
+        DialogoEditarPedido(
+            pedido = pedido,
+            nombreCliente = viewModel.obtenerNombreCliente(pedido.clienteId),
+            procesando = viewModel.procesando,
+            mensajeError = viewModel.mensajeError,
+            onCancelar = {
+                if (!viewModel.procesando) {
+                    pedidoParaEditar = null
+                    viewModel.limpiarError()
+                }
+            },
+            onGuardar = { tipoPizza, ingredientes, tamano, cantidad, preferenciasEntrega ->
+                scope.launch {
+                    val actualizado = viewModel.actualizarPedido(
+                        pedidoId = pedido.id,
+                        tipoPizza = tipoPizza,
+                        ingredientes = ingredientes,
+                        tamano = tamano,
+                        cantidad = cantidad,
+                        preferenciasEntrega = preferenciasEntrega
+                    )
+                    if (actualizado) {
+                        pedidoParaEditar = null
+                    }
+                }
+            }
+        )
+    }
+
+    // ELIMINACIÓN CON CONFIRMACIÓN Y ADVERTENCIA SOBRE EL HISTORIAL
+    pedidoParaEliminar?.let { pedido ->
+        AlertDialog(
+            onDismissRequest = {
+                if (!viewModel.procesando) {
+                    pedidoParaEliminar = null
+                    viewModel.limpiarError()
+                }
+            },
+            title = { Text("¿Eliminar pedido #${pedido.id}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pizza: ${pedido.tipoPizza}")
+                    Text(
+                        "Esta acción es permanente: también se eliminará " +
+                                "el historial de estados de este pedido."
+                    )
+                    viewModel.mensajeError?.let { error ->
+                        Text(error, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !viewModel.procesando,
+                    onClick = {
+                        scope.launch {
+                            // Comprobamos de nuevo para no borrar un pedido que
+                            // haya pasado a ENTREGADO mientras el diálogo estaba abierto.
+                            val actual = viewModel.pedidos.firstOrNull { it.id == pedido.id }
+                            if (actual?.estado == EstadoPedido.ENTREGADO) {
+                                pedidoParaEliminar = null
+                            } else if (actual != null) {
+                                val eliminado = viewModel.eliminarPedido(pedido.id)
+                                if (eliminado) {
+                                    pedidoParaEliminar = null
+                                }
+                            } else {
+                                pedidoParaEliminar = null
+                            }
+                        }
+                    }
+                ) {
+                    Text(
+                        if (viewModel.procesando) "Eliminando..." else "Sí, eliminar",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !viewModel.procesando,
+                    onClick = {
+                        pedidoParaEliminar = null
+                        viewModel.limpiarError()
+                    }
+                ) { Text("Cancelar") }
+            }
+        )
+    }
+
+    // CONSULTAR HISTORIAL DEL PEDIDO (ROOM + FLOW)
+    pedidoParaVerHistorial?.let { pedido ->
+        DialogoHistorialPedido(
+            pedido = pedido,
+            viewModel = viewModel,
+            onCerrar = { pedidoParaVerHistorial = null }
+        )
+    }
+
+    // CONFIRMACIÓN ANTES DE MODIFICAR EL ESTADO
+    pedidoParaCambiarEstado?.let { pedido ->
+        val nuevoEstado = when (pedido.estado) {
+            EstadoPedido.EN_PREPARACION -> EstadoPedido.EN_CAMINO
+            EstadoPedido.EN_CAMINO -> EstadoPedido.ENTREGADO
+            EstadoPedido.ENTREGADO -> null
+        }
+
+        if (nuevoEstado != null) {
+            AlertDialog(
+                onDismissRequest = {
+                    if (!viewModel.procesando) {
+                        pedidoParaCambiarEstado = null
+                        viewModel.limpiarError()
+                    }
+                },
+                title = { Text("Confirmar cambio de estado") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "¿Cambiar el pedido #${pedido.id} de " +
+                                    "${pedido.estado.descripcion} a ${nuevoEstado.descripcion}?"
+                        )
+                        viewModel.mensajeError?.let { error ->
+                            Text(
+                                error,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !viewModel.procesando,
+                        onClick = {
+                            scope.launch {
+                                val actualizado = viewModel.cambiarEstado(
+                                    pedidoId = pedido.id,
+                                    nuevoEstado = nuevoEstado,
+                                    responsable = "Personal",
+                                    observaciones = "Cambio desde gestión de pedidos"
+                                )
+                                if (actualizado) {
+                                    pedidoParaCambiarEstado = null
+                                }
+                            }
+                        }
+                    ) {
+                        Text(if (viewModel.procesando) "Actualizando..." else "Confirmar")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !viewModel.procesando,
+                        onClick = {
+                            pedidoParaCambiarEstado = null
+                            viewModel.limpiarError()
+                        }
+                    ) {
+                        Text("Cancelar")
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -485,6 +813,226 @@ private fun DialogoNuevoPedido(
                 onClick = onCancelar
             ) {
                 Text("Cancelar")
+            }
+        }
+    )
+}
+
+
+// EDICIÓN DE PEDIDOS: SE CONSERVAN CLIENTE, REPARTIDOR Y ESTADO
+@Composable
+private fun DialogoEditarPedido(
+    pedido: Pedido,
+    nombreCliente: String,
+    procesando: Boolean,
+    mensajeError: String?,
+    onCancelar: () -> Unit,
+    onGuardar: (String, String, String, Int, String) -> Unit
+) {
+    var tipoPizza by remember(pedido.id) { mutableStateOf(pedido.tipoPizza) }
+    var ingredientes by remember(pedido.id) { mutableStateOf(pedido.ingredientes) }
+    var tamano by remember(pedido.id) { mutableStateOf(pedido.tamano) }
+    var cantidad by remember(pedido.id) { mutableStateOf(pedido.cantidad.toString()) }
+    var preferenciasEntrega by remember(pedido.id) {
+        mutableStateOf(pedido.preferenciasEntrega)
+    }
+    var mostrarTamanos by remember(pedido.id) { mutableStateOf(false) }
+    var errorFormulario by remember(pedido.id) { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = { if (!procesando) onCancelar() },
+        title = { Text("Editar pedido #${pedido.id}") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 450.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Cliente: $nombreCliente")
+                Text(
+                    "Estado: ${pedido.estado.descripcion}",
+                    style = MaterialTheme.typography.labelLarge
+                )
+
+                OutlinedTextField(
+                    value = tipoPizza,
+                    onValueChange = {
+                        tipoPizza = it
+                        errorFormulario = null
+                    },
+                    label = { Text("Tipo de pizza") },
+                    enabled = !procesando,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    value = ingredientes,
+                    onValueChange = { ingredientes = it },
+                    label = { Text("Ingredientes o modificaciones") },
+                    enabled = !procesando,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Tamaño", style = MaterialTheme.typography.labelLarge)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { mostrarTamanos = true },
+                        enabled = !procesando,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(tamano) }
+
+                    DropdownMenu(
+                        expanded = mostrarTamanos,
+                        onDismissRequest = { mostrarTamanos = false }
+                    ) {
+                        listOf("Personal", "Mediana", "Familiar").forEach { opcion ->
+                            DropdownMenuItem(
+                                text = { Text(opcion) },
+                                onClick = {
+                                    tamano = opcion
+                                    mostrarTamanos = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = cantidad,
+                    onValueChange = {
+                        cantidad = it
+                        errorFormulario = null
+                    },
+                    label = { Text("Cantidad") },
+                    enabled = !procesando,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number
+                    )
+                )
+
+                OutlinedTextField(
+                    value = preferenciasEntrega,
+                    onValueChange = { preferenciasEntrega = it },
+                    label = { Text("Preferencias de entrega") },
+                    enabled = !procesando,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                errorFormulario?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                }
+                mensajeError?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !procesando,
+                onClick = {
+                    val unidades = cantidad.toIntOrNull()
+                    when {
+                        tipoPizza.isBlank() -> {
+                            errorFormulario = "Debes indicar el tipo de pizza"
+                        }
+                        unidades == null || unidades <= 0 -> {
+                            errorFormulario = "La cantidad debe ser mayor que cero"
+                        }
+                        else -> {
+                            errorFormulario = null
+                            onGuardar(
+                                tipoPizza,
+                                ingredientes,
+                                tamano,
+                                unidades,
+                                preferenciasEntrega
+                            )
+                        }
+                    }
+                }
+            ) { Text(if (procesando) "Guardando..." else "Guardar cambios") }
+        },
+        dismissButton = {
+            TextButton(enabled = !procesando, onClick = onCancelar) {
+                Text("Cancelar")
+            }
+        }
+    )
+}
+
+// HISTORIAL DE UN PEDIDO, ORDENADO DEL CAMBIO MÁS RECIENTE AL MÁS ANTIGUO
+@Composable
+private fun DialogoHistorialPedido(
+    pedido: Pedido,
+    viewModel: PedidosViewModel,
+    onCerrar: () -> Unit
+) {
+    // Se conserva el mismo Flow mientras se consulta el mismo pedido.
+    val flujoHistorial = remember(pedido.id, viewModel) {
+        viewModel.observarHistorial(pedido.id)
+    }
+
+    val eventos by flujoHistorial.collectAsState(initial = emptyList())
+
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        title = {
+            Text("Historial del pedido #${pedido.id}")
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 450.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Pizza: ${pedido.tipoPizza}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                if (eventos.isEmpty()) {
+                    Text("Aún no hay movimientos para mostrar.")
+                } else {
+                    // El DAO devuelve los movimientos más recientes primero.
+                    eventos.forEach { evento ->
+                        HorizontalDivider()
+
+                        Text(
+                            text = evento.estadoNuevo.descripcion,
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.titleSmall
+                        )
+
+                        val fecha = remember(evento.fechaCambio) {
+                            SimpleDateFormat(
+                                "dd/MM/yyyy 'a las' HH:mm",
+                                Locale.forLanguageTag("es-CL")
+                            ).format(Date(evento.fechaCambio))
+                        }
+                        Text("Fecha: $fecha")
+
+                        val estadoAnterior = evento.estadoAnterior?.descripcion
+                            ?: "Inicio del pedido"
+                        Text("Cambio: $estadoAnterior → ${evento.estadoNuevo.descripcion}")
+                        Text("Responsable: ${evento.responsable}")
+
+                        if (evento.observaciones.isNotBlank()) {
+                            Text("Observaciones: ${evento.observaciones}")
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onCerrar) {
+                Text("Cerrar")
             }
         }
     )

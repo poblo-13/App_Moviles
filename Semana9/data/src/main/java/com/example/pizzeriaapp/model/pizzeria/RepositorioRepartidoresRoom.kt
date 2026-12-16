@@ -5,31 +5,32 @@ import com.example.pizzeriaapp.model.pizzeria.database.RepartidorDao
 import com.example.pizzeriaapp.model.pizzeria.database.RepartidorEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import com.example.pizzeriaapp.utils.Validaciones
 
 class RepositorioRepartidoresRoom(
     private val dao: RepartidorDao
 ) {
 
-    // Consultar todos los repartidores.
+    // Observar todos los repartidores.
     fun observarRepartidores(): Flow<List<Repartidor>> {
         return dao.observarRepartidores().map { registros ->
             registros.map { it.aRepartidor() }
         }
     }
 
-    // Consultar repartidores disponibles.
+    // Observar repartidores disponibles.
     fun observarDisponibles(): Flow<List<Repartidor>> {
         return dao.observarDisponibles().map { registros ->
             registros.map { it.aRepartidor() }
         }
     }
 
-    // Consultar un repartidor por ID.
+    // Obtener un repartidor por ID.
     suspend fun obtenerRepartidor(id: Int): Repartidor? {
         return dao.obtenerPorId(id)?.aRepartidor()
     }
 
-    // Registrar un nuevo repartidor.
+    // Registrar un repartidor.
     suspend fun agregarRepartidor(
         nombre: String,
         telefono: String,
@@ -47,7 +48,7 @@ class RepositorioRepartidoresRoom(
         )
     }
 
-    // Actualizar datos y disponibilidad.
+    // Actualizar información y disponibilidad.
     suspend fun actualizarRepartidor(
         repartidor: Repartidor
     ): Boolean {
@@ -69,17 +70,34 @@ class RepositorioRepartidoresRoom(
         ) > 0
     }
 
-    // Validar los campos obligatorios.
+    // Eliminar únicamente repartidores sin pedidos.
+    suspend fun eliminarRepartidor(id: Int): Boolean {
+
+        val repartidor = dao.obtenerPorId(id)
+            ?: return false
+
+        val pedidosAsociados = dao.contarPedidosAsignados(id)
+
+        require(pedidosAsociados == 0) {
+            "No puedes eliminar este repartidor porque " +
+                    "tiene pedidos registrados."
+        }
+
+        return dao.eliminar(repartidor) > 0
+    }
+
+    // Validaciones de datos.
     private fun validarDatos(
         nombre: String,
         telefono: String
     ) {
-        require(nombre.trim().length >= 2) {
+
+        require(Validaciones.nombreValido(nombre)) {
             "El nombre debe tener al menos 2 caracteres"
         }
 
-        require(telefono.isNotBlank()) {
-            "El teléfono es obligatorio"
+        require(Validaciones.telefonoValido(telefono)) {
+            "Ingresa un teléfono chileno válido de 9 dígitos o con +56"
         }
     }
 

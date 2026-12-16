@@ -6,11 +6,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 object MigracionesPizzeria {
 
+    // MIGRACIÓN DE VERSIÓN 1 A VERSIÓN 2
     val MIGRATION_1_2 = object : Migration(1, 2) {
 
         override fun migrate(db: SupportSQLiteDatabase) {
 
-            // 1. Crear tabla de repartidores
+            // CREAR TABLA DE REPARTIDORES
             db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS `repartidores` (
@@ -22,7 +23,7 @@ object MigracionesPizzeria {
                 """.trimIndent()
             )
 
-            // 2. Crear tabla de pedidos
+            // CREAR TABLA DE PEDIDOS
             db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS `pedidos` (
@@ -45,7 +46,6 @@ object MigracionesPizzeria {
                 """.trimIndent()
             )
 
-            // Índice para consultar pedidos de un cliente
             db.execSQL(
                 """
                 CREATE INDEX IF NOT EXISTS
@@ -54,7 +54,7 @@ object MigracionesPizzeria {
                 """.trimIndent()
             )
 
-            // 3. Crear tabla de historial de pedidos
+            // CREAR TABLA DEL HISTORIAL
             db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS `historial_pedidos` (
@@ -73,12 +73,45 @@ object MigracionesPizzeria {
                 """.trimIndent()
             )
 
-            // Índice para consultar el historial de un pedido
             db.execSQL(
                 """
                 CREATE INDEX IF NOT EXISTS
                 `index_historial_pedidos_pedidoId`
                 ON `historial_pedidos` (`pedidoId`)
+                """.trimIndent()
+            )
+        }
+    }
+
+    // MIGRACIÓN DE VERSIÓN 2 A VERSIÓN 3
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+
+        override fun migrate(db: SupportSQLiteDatabase) {
+
+            // CREAR TABLA DE USUARIOS
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `usuarios` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `nombre` TEXT NOT NULL,
+                    `correo` TEXT NOT NULL,
+                    `contrasenaHash` TEXT NOT NULL,
+                    `contrasenaSalt` TEXT NOT NULL,
+                    `recuperacionHash` TEXT NOT NULL,
+                    `recuperacionSalt` TEXT NOT NULL,
+                    `rol` TEXT NOT NULL,
+                    `clienteId` INTEGER,
+                    `fechaRegistro` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+
+            // EVITAR CORREOS DUPLICADOS
+            db.execSQL(
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS
+                `index_usuarios_correo`
+                ON `usuarios` (`correo`)
                 """.trimIndent()
             )
         }

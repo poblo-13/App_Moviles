@@ -11,31 +11,37 @@ import androidx.room.RoomDatabase
         ClienteEntity::class,
         PedidoEntity::class,
         RepartidorEntity::class,
-        HistorialPedidoEntity::class
+        HistorialPedidoEntity::class,
+        UsuarioEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class PizzeriaDatabase : RoomDatabase() {
 
-    // DAO de clientes
+    // DAO DE CLIENTES
     abstract fun clienteDao(): ClienteDao
 
-    // DAO de pedidos
+    // DAO DE PEDIDOS
     abstract fun pedidoDao(): PedidoDao
 
-    // DAO de repartidores
+    // DAO DE REPARTIDORES
     abstract fun repartidorDao(): RepartidorDao
 
-    // DAO del historial
+    // DAO DEL HISTORIAL
     abstract fun historialPedidoDao(): HistorialPedidoDao
+
+    // DAO DE USUARIOS
+    abstract fun usuarioDao(): UsuarioDao
 
     companion object {
 
         @Volatile
         private var INSTANCE: PizzeriaDatabase? = null
 
-        fun obtenerInstancia(context: Context): PizzeriaDatabase {
+        fun obtenerInstancia(
+            context: Context
+        ): PizzeriaDatabase {
 
             return INSTANCE ?: synchronized(this) {
 
@@ -44,9 +50,9 @@ abstract class PizzeriaDatabase : RoomDatabase() {
                     PizzeriaDatabase::class.java,
                     "pizzeria_database"
                 )
-                    // Migración de versión 1 a versión 2
                     .addMigrations(
-                        MigracionesPizzeria.MIGRATION_1_2
+                        MigracionesPizzeria.MIGRATION_1_2,
+                        MigracionesPizzeria.MIGRATION_2_3
                     )
                     .build()
                     .also { baseDeDatos ->

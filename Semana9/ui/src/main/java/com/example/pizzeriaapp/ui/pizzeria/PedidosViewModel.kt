@@ -228,18 +228,54 @@ class PedidosViewModel(
     }
 
     // REGISTRAR REPARTIDOR
+
+    // REGISTRAR REPARTIDOR
     suspend fun agregarRepartidor(
         nombre: String,
-        telefono: String
+        telefono: String,
+        disponible: Boolean = true
     ): Boolean {
 
-        return ejecutarOperacion("No se pudo registrar el repartidor") {
+        return ejecutarOperacion(
+            "No se pudo registrar el repartidor"
+        ) {
             repositorioRepartidores.agregarRepartidor(
                 nombre = nombre,
-                telefono = telefono
+                telefono = telefono,
+                disponible = disponible
             ) > 0
         }
     }
+
+
+    // ACTUALIZAR DATOS Y DISPONIBILIDAD
+    suspend fun actualizarRepartidor(
+        repartidor: Repartidor
+    ): Boolean {
+
+        return ejecutarOperacion(
+            "No se pudo actualizar el repartidor"
+        ) {
+            repositorioRepartidores.actualizarRepartidor(
+                repartidor
+            )
+        }
+    }
+
+    // ELIMINAR REPARTIDOR
+    suspend fun eliminarRepartidor(
+        repartidorId: Int
+    ): Boolean {
+
+        return ejecutarOperacion(
+            "No se pudo eliminar el repartidor"
+        ) {
+            repositorioRepartidores.eliminarRepartidor(
+                repartidorId
+            )
+        }
+    }
+
 
     // OBSERVAR EL HISTORIAL DE UN PEDIDO
     fun observarHistorial(

@@ -1,3 +1,4 @@
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,25 +6,33 @@ plugins {
 
 android {
     namespace = "com.example.pizzeriaapp"
+
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
         applicationId = "com.example.pizzeriaapp"
+
         minSdk = 24
         targetSdk = 37
+
         versionCode = 1
         versionName = "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner =
+            "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                packageScope = setOf(
+                    "androidx.**",
+                    "kotlin.**",
+                    "kotlinx.**"
+                )
             }
         }
     }
@@ -31,6 +40,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+
         isCoreLibraryDesugaringEnabled = true
     }
 
@@ -40,39 +50,63 @@ android {
 }
 
 dependencies {
+
+    // Módulos del proyecto
     implementation(project(":data"))
     implementation(project(":utils"))
     implementation(project(":ui"))
+
+    // Room: requerido por MainActivity
     implementation(libs.androidx.room.runtime)
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+
+    // Compatibilidad con APIs de Java
+    coreLibraryDesugaring(
+        "com.android.tools:desugar_jdk_libs:2.1.5"
+    )
+
+    // Jetpack Compose y Material 3
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
+
+    // AndroidX
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
 
-    // SEMANA 5 - ViewModel
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    // ViewModels
+    implementation(
+        "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1"
+    )
 
-    // SEMANA 5 - LiveData
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.11.1")
-    implementation("androidx.compose.runtime:runtime-livedata")
+    // Trabajo programado para futuras notificaciones
+    implementation(
+        "androidx.work:work-runtime-ktx:2.12.0"
+    )
 
-    // SEMANA 5 - Coroutines
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-
-    // SEMANA 8 - Trabajo programado en segundo plano
-    implementation("androidx.work:work-runtime-ktx:2.12.0")
-
+    // Pruebas
     testImplementation(libs.junit)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
-    debugImplementation(libs.androidx.compose.ui.tooling)
+
+    androidTestImplementation(
+        platform(libs.androidx.compose.bom)
+    )
+    androidTestImplementation(
+        libs.androidx.compose.ui.test.junit4
+    )
+    androidTestImplementation(
+        libs.androidx.espresso.core
+    )
+    androidTestImplementation(
+        libs.androidx.junit
+    )
+
+    // Herramientas de desarrollo
+    debugImplementation(
+        libs.androidx.compose.ui.test.manifest
+    )
+    debugImplementation(
+        libs.androidx.compose.ui.tooling
+    )
 }

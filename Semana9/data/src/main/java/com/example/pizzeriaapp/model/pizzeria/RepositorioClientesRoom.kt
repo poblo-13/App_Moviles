@@ -3,6 +3,7 @@ package com.example.pizzeriaapp.model.pizzeria
 
 import com.example.pizzeriaapp.model.pizzeria.database.ClienteDao
 import com.example.pizzeriaapp.model.pizzeria.database.ClienteEntity
+import com.example.pizzeriaapp.utils.Validaciones
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -10,14 +11,14 @@ class RepositorioClientesRoom(
     private val dao: ClienteDao
 ) {
 
-    // Consultar clientes almacenados en Room.
+    // Observar los clientes almacenados en Room.
     fun observarClientes(): Flow<List<Cliente>> {
         return dao.observarClientes().map { registros ->
             registros.map { it.aCliente() }
         }
     }
 
-    // Registrar un cliente.
+    // Registrar un nuevo cliente.
     suspend fun agregarCliente(
         nombre: String,
         telefono: String,
@@ -37,7 +38,7 @@ class RepositorioClientesRoom(
         )
     }
 
-    // Actualizar los datos de un cliente.
+    // Actualizar un cliente existente.
     suspend fun actualizarCliente(
         cliente: Cliente
     ): Boolean {
@@ -77,30 +78,32 @@ class RepositorioClientesRoom(
         }
     }
 
-    // Consultar un cliente específico.
+    // Consultar un cliente por ID.
     suspend fun obtenerCliente(id: Int): Cliente? {
         return dao.obtenerPorId(id)?.aCliente()
     }
 
-    // Validación de campos obligatorios.
+    // Validaciones centralizadas.
     private fun validarDatos(
         nombre: String,
         telefono: String,
         direccion: String
     ) {
-        require(nombre.isNotBlank()) {
-            "El nombre es obligatorio"
+
+        require(Validaciones.nombreValido(nombre)) {
+            "El nombre debe tener al menos 2 caracteres"
         }
 
-        require(telefono.isNotBlank()) {
-            "El teléfono es obligatorio"
+        require(Validaciones.telefonoValido(telefono)) {
+            "Ingresa un teléfono chileno válido de 9 dígitos o con +56"
         }
 
-        require(direccion.isNotBlank()) {
-            "La dirección es obligatoria"
+        require(Validaciones.direccionValida(direccion)) {
+            "La dirección debe tener al menos 5 caracteres"
         }
     }
 
+    // Convertir una entidad Room al modelo Cliente.
     private fun ClienteEntity.aCliente(): Cliente {
         return Cliente(
             id = id,

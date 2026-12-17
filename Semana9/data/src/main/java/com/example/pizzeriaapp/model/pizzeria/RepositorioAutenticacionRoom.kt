@@ -135,6 +135,42 @@ class RepositorioAutenticacionRoom(
         if (modificados > 0) nuevoCodigo else null
     }
 
+
+    // Consultar cuentas CLIENTE pendientes de vinculación.
+    suspend fun obtenerClientesSinVincular(
+        administrador: UsuarioSesion
+    ): List<UsuarioSesion> = withContext(Dispatchers.IO) {
+
+        require(administrador.rol == "ADMIN") {
+            "Solo un administrador puede consultar estas cuentas"
+        }
+
+        usuarioDao.obtenerClientesSinVincular()
+            .map { usuario -> usuario.aSesion() }
+    }
+
+    // Vincular una cuenta de usuario con un cliente existente.
+    suspend fun vincularCliente(
+        administrador: UsuarioSesion,
+        usuarioId: Int,
+        clienteId: Int
+    ): Boolean = withContext(Dispatchers.IO) {
+
+        require(administrador.rol == "ADMIN") {
+            "Solo un administrador puede vincular cuentas"
+        }
+
+        require(usuarioId > 0 && clienteId > 0) {
+            "Selecciona una cuenta y un cliente válidos"
+        }
+
+        usuarioDao.vincularCliente(
+            adminId = administrador.id,
+            usuarioId = usuarioId,
+            clienteId = clienteId
+        ) == 1
+    }
+
     private fun normalizarCorreo(correo: String): String =
         correo.trim().lowercase(Locale.ROOT)
 

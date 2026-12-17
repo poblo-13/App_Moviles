@@ -61,4 +61,42 @@ interface UsuarioDao {
         recuperacionHash: String,
         recuperacionSalt: String
     ): Int
+
+    // Vincular una cuenta CLIENTE con un cliente registrado.
+    // Solo permite la operación si existe un administrador.
+    @Query("""
+        UPDATE usuarios
+        SET clienteId = :clienteId
+        WHERE id = :usuarioId
+          AND rol = 'CLIENTE'
+          AND clienteId IS NULL
+          AND EXISTS (
+              SELECT 1 FROM usuarios
+              WHERE id = :adminId AND rol = 'ADMIN'
+          )
+          AND EXISTS (
+              SELECT 1 FROM clientes
+              WHERE id = :clienteId
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM usuarios
+              WHERE clienteId = :clienteId
+          )
+    """)
+    suspend fun vincularCliente(
+        adminId: Int,
+        usuarioId: Int,
+        clienteId: Int
+    ): Int
+
+
+    // Consultar cuentas CLIENTE que aún no están vinculadas.
+    @Query("""
+        SELECT * FROM usuarios
+        WHERE rol = 'CLIENTE'
+          AND clienteId IS NULL
+        ORDER BY nombre COLLATE NOCASE ASC
+    """)
+    suspend fun obtenerClientesSinVincular(): List<UsuarioEntity>
+
 }

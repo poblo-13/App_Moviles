@@ -20,6 +20,55 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+// Catálogo único para los formularios de creación y edición.
+private val opcionesPizza = listOf(
+    "Pepperoni",
+    "Cuatro Quesos",
+    "Napolitana",
+    "Todas las Carnes",
+    "Pollo al Pesto"
+)
+
+/** Permite seleccionar una pizza sin introducir nombres manualmente. */
+@Composable
+private fun SelectorTipoPizza(
+    seleccion: String,
+    habilitado: Boolean,
+    alSeleccionar: (String) -> Unit
+) {
+    var menuAbierto by remember { mutableStateOf(false) }
+
+    Text(
+        text = "Tipo de pizza",
+        style = MaterialTheme.typography.labelLarge
+    )
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = { menuAbierto = true },
+            enabled = habilitado,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(seleccion.ifBlank { "Seleccionar pizza" })
+        }
+
+        DropdownMenu(
+            expanded = menuAbierto,
+            onDismissRequest = { menuAbierto = false }
+        ) {
+            opcionesPizza.forEach { pizza ->
+                DropdownMenuItem(
+                    text = { Text(pizza) },
+                    onClick = {
+                        alSeleccionar(pizza)
+                        menuAbierto = false
+                    }
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun PantallaPedidos(
     viewModel: PedidosViewModel,
@@ -206,7 +255,7 @@ fun PantallaPedidos(
                                             mostrarRepartidores = true
                                         },
                                         enabled = !viewModel.procesando &&
-                                            disponibles.isNotEmpty()
+                                                disponibles.isNotEmpty()
                                     ) {
                                         Text(
                                             if (pedido.repartidorId == null) {
@@ -244,7 +293,7 @@ fun PantallaPedidos(
                                 if (disponibles.isEmpty()) {
                                     Text(
                                         text = "No hay repartidores disponibles. " +
-                                            "Activa uno en la pestaña Repartidores.",
+                                                "Activa uno en la pestaña Repartidores.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.error
                                     )
@@ -435,7 +484,7 @@ fun PantallaPedidos(
                     Text("Pizza: ${pedido.tipoPizza}")
                     Text(
                         "Esta acción es permanente: también se eliminará " +
-                            "el historial de estados de este pedido."
+                                "el historial de estados de este pedido."
                     )
                     viewModel.mensajeError?.let { error ->
                         Text(error, color = MaterialTheme.colorScheme.error)
@@ -511,7 +560,7 @@ fun PantallaPedidos(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             "¿Cambiar el pedido #${pedido.id} de " +
-                                "${pedido.estado.descripcion} a ${nuevoEstado.descripcion}?"
+                                    "${pedido.estado.descripcion} a ${nuevoEstado.descripcion}?"
                         )
                         viewModel.mensajeError?.let { error ->
                             Text(
@@ -664,21 +713,11 @@ private fun DialogoNuevoPedido(
                     }
                 }
 
-                // TIPO DE PIZZA
-                OutlinedTextField(
-                    value = tipoPizza,
-                    onValueChange = {
-                        tipoPizza = it
-                    },
-                    label = {
-                        Text("Tipo de pizza")
-                    },
-                    placeholder = {
-                        Text("Ejemplo: Pepperoni")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !procesando,
-                    singleLine = true
+                // TIPO DE PIZZA: SOLO OPCIONES DEL CATÁLOGO
+                SelectorTipoPizza(
+                    seleccion = tipoPizza,
+                    habilitado = !procesando,
+                    alSeleccionar = { tipoPizza = it }
                 )
 
                 // INGREDIENTES
@@ -861,16 +900,14 @@ private fun DialogoEditarPedido(
                     style = MaterialTheme.typography.labelLarge
                 )
 
-                OutlinedTextField(
-                    value = tipoPizza,
-                    onValueChange = {
-                        tipoPizza = it
+                // EL MISMO CATÁLOGO TAMBIÉN SE USA AL EDITAR
+                SelectorTipoPizza(
+                    seleccion = tipoPizza,
+                    habilitado = !procesando,
+                    alSeleccionar = { pizza ->
+                        tipoPizza = pizza
                         errorFormulario = null
-                    },
-                    label = { Text("Tipo de pizza") },
-                    enabled = !procesando,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    }
                 )
 
                 OutlinedTextField(

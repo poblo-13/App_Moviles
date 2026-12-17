@@ -19,6 +19,10 @@ class AutenticacionViewModel(
     var usuarioActual by mutableStateOf<UsuarioSesion?>(null)
         private set
 
+    // Cuentas de clientes que todavía no están vinculadas.
+    var cuentasSinVincular by mutableStateOf<List<UsuarioSesion>>(emptyList())
+        private set
+
     var codigoRecuperacionPendiente by mutableStateOf<String?>(null)
         private set
 
@@ -90,6 +94,47 @@ class AutenticacionViewModel(
         usuarioActual = null
         codigoRecuperacionPendiente = null
         mensajeError = null
+    }
+
+
+    // Cargar las cuentas pendientes de vinculación.
+    suspend fun cargarCuentasSinVincular(): Boolean = ejecutarOperacion(
+        "No se pudieron cargar las cuentas pendientes"
+    ) {
+        val administrador = usuarioActual
+            ?: throw IllegalArgumentException(
+                "Debes iniciar sesión"
+            )
+
+        cuentasSinVincular =
+            repositorioAutenticacion.obtenerClientesSinVincular(
+                administrador
+            )
+
+        true
+    }
+
+    // Vincular una cuenta CLIENTE con un cliente existente.
+    suspend fun vincularCliente(
+        usuarioId: Int,
+        clienteId: Int
+    ): Boolean = ejecutarOperacion(
+        "No se pudo vincular la cuenta con el cliente"
+    ) {
+        val administrador = usuarioActual
+            ?: throw IllegalArgumentException(
+                "Debes iniciar sesión"
+            )
+
+        require(administrador.rol == "ADMIN") {
+            "Solo un administrador puede vincular cuentas"
+        }
+
+        repositorioAutenticacion.vincularCliente(
+            administrador = administrador,
+            usuarioId = usuarioId,
+            clienteId = clienteId
+        )
     }
 
     fun limpiarError() {

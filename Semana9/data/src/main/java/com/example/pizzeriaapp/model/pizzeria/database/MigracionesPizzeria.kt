@@ -116,4 +116,26 @@ object MigracionesPizzeria {
             )
         }
     }
+
+    // MIGRACIÓN DE VERSIÓN 3 A VERSIÓN 4
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+
+        override fun migrate(db: SupportSQLiteDatabase) {
+
+            // CREAR TABLA DE PROMOCIONES
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `promociones` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `titulo` TEXT NOT NULL,
+                    `descripcion` TEXT NOT NULL,
+                    `descuentoPorcentaje` INTEGER NOT NULL,
+                    `activa` INTEGER NOT NULL,
+                    `fechaCreacion` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
 }

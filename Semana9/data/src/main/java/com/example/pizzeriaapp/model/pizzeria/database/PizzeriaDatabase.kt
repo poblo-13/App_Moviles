@@ -1,4 +1,3 @@
-
 package com.example.pizzeriaapp.model.pizzeria.database
 
 import android.content.Context
@@ -12,9 +11,10 @@ import androidx.room.RoomDatabase
         PedidoEntity::class,
         RepartidorEntity::class,
         HistorialPedidoEntity::class,
-        UsuarioEntity::class
+        UsuarioEntity::class,
+        PromocionEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class PizzeriaDatabase : RoomDatabase() {
@@ -34,17 +34,16 @@ abstract class PizzeriaDatabase : RoomDatabase() {
     // DAO DE USUARIOS
     abstract fun usuarioDao(): UsuarioDao
 
+    // DAO DE PROMOCIONES
+    abstract fun promocionDao(): PromocionDao
+
     companion object {
 
         @Volatile
         private var INSTANCE: PizzeriaDatabase? = null
 
-        fun obtenerInstancia(
-            context: Context
-        ): PizzeriaDatabase {
-
+        fun obtenerInstancia(context: Context): PizzeriaDatabase {
             return INSTANCE ?: synchronized(this) {
-
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     PizzeriaDatabase::class.java,
@@ -52,7 +51,8 @@ abstract class PizzeriaDatabase : RoomDatabase() {
                 )
                     .addMigrations(
                         MigracionesPizzeria.MIGRATION_1_2,
-                        MigracionesPizzeria.MIGRATION_2_3
+                        MigracionesPizzeria.MIGRATION_2_3,
+                        MigracionesPizzeria.MIGRATION_3_4
                     )
                     .build()
                     .also { baseDeDatos ->

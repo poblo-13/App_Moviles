@@ -251,6 +251,36 @@ class RepositorioPedidosRoom(
             }
     }
 
+    // Consultar el historial de un pedido del cliente.
+    fun observarHistorialCliente(
+        pedidoId: Int,
+        clienteId: Int
+    ): Flow<List<HistorialPedido>> {
+
+        return historialDao.observarHistorialCliente(
+            pedidoId = pedidoId,
+            clienteId = clienteId
+        ).map { registros ->
+
+            registros.map { evento ->
+                HistorialPedido(
+                    id = evento.id,
+                    pedidoId = evento.pedidoId,
+                    estadoAnterior = evento.estadoAnterior?.let {
+                        EstadoPedido.valueOf(it)
+                    },
+                    estadoNuevo = EstadoPedido.valueOf(
+                        evento.estadoNuevo
+                    ),
+                    fechaCambio = evento.fechaCambio,
+                    responsable = evento.responsable,
+                    observaciones = evento.observaciones
+                )
+            }
+        }
+    }
+
+
     // Eliminar un pedido.
     suspend fun eliminarPedido(pedidoId: Int): Boolean {
 

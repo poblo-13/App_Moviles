@@ -1,4 +1,3 @@
-
 package com.example.pizzeriaapp.ui.pizzeria
 
 import androidx.compose.foundation.layout.*
@@ -14,8 +13,10 @@ import com.example.pizzeriaapp.model.pizzeria.Cliente
 import kotlinx.coroutines.launch
 
 @Composable
-fun PantallaClientes(viewModel: ClientesViewModel) {
-
+fun PantallaClientes(
+    viewModel: ClientesViewModel,
+    autenticacionViewModel: AutenticacionViewModel
+) {
     val scope = rememberCoroutineScope()
 
     var mostrarFormulario by remember {
@@ -27,6 +28,11 @@ fun PantallaClientes(viewModel: ClientesViewModel) {
     }
 
     var clienteEliminar by remember {
+        mutableStateOf<Cliente?>(null)
+    }
+
+    // Cliente seleccionado para vincular con una cuenta.
+    var clienteParaVincular by remember {
         mutableStateOf<Cliente?>(null)
     }
 
@@ -146,11 +152,126 @@ fun PantallaClientes(viewModel: ClientesViewModel) {
                                     Text("Eliminar")
                                 }
                             }
+
+                            Spacer(
+                                modifier = Modifier.height(8.dp)
+                            )
+
+                            // VINCULAR CUENTA CON CLIENTE
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        autenticacionViewModel.limpiarError()
+
+                                        val cargadas =
+                                            autenticacionViewModel
+                                                .cargarCuentasSinVincular()
+
+                                        if (cargadas) {
+                                            clienteParaVincular = cliente
+                                        }
+                                    }
+                                },
+                                enabled = !autenticacionViewModel.procesando,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Vincular cuenta")
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    // VINCULAR UNA CUENTA DE ACCESO A UN CLIENTE EXISTENTE.
+    clienteParaVincular?.let { cliente ->
+        var cuentaSeleccionadaId by remember(cliente.id) {
+            mutableStateOf<Int?>(null)
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                if (!autenticacionViewModel.procesando) {
+                    clienteParaVincular = null
+                    autenticacionViewModel.limpiarError()
+                }
+            },
+            title = { Text("Vincular cuenta") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Cliente: ${cliente.nombre}")
+                    Text("Selecciona la cuenta que pertenece a esta persona.")
+
+                    if (autenticacionViewModel.cuentasSinVincular.isEmpty()) {
+                        Text(
+                            "No hay cuentas de tipo CLIENTE pendientes de vinculación.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        autenticacionViewModel.cuentasSinVincular.forEach { cuenta ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = cuentaSeleccionadaId == cuenta.id,
+                                    onClick = { cuentaSeleccionadaId = cuenta.id },
+                                    enabled = !autenticacionViewModel.procesando
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(cuenta.nombre)
+                                    Text(
+                                        cuenta.correo,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    autenticacionViewModel.mensajeError?.let { error ->
+                        Text(error, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !autenticacionViewModel.procesando &&
+                            cuentaSeleccionadaId != null,
+                    onClick = {
+                        val cuentaId = cuentaSeleccionadaId ?: return@TextButton
+                        scope.launch {
+                            val vinculada = autenticacionViewModel.vincularCliente(
+                                usuarioId = cuentaId,
+                                clienteId = cliente.id
+                            )
+                            if (vinculada) {
+                                clienteParaVincular = null
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (autenticacionViewModel.procesando) "Vinculando..." else "Vincular")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        clienteParaVincular = null
+                        autenticacionViewModel.limpiarError()
+                    },
+                    enabled = !autenticacionViewModel.procesando
+                ) { Text("Cancelar") }
+            }
+        )
     }
 
     // FORMULARIO PARA CREAR O EDITAR CLIENTES

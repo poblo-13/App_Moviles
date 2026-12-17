@@ -51,4 +51,21 @@ interface HistorialPedidoDao {
     suspend fun obtenerUltimoEvento(
         pedidoId: Int
     ): HistorialPedidoEntity?
+
+    // Consultar el historial de un pedido perteneciente al cliente.
+    @Query(
+        """
+        SELECT h.* FROM historial_pedidos AS h
+        INNER JOIN pedidos AS p
+            ON p.id = h.pedidoId
+        WHERE h.pedidoId = :pedidoId
+          AND p.clienteId = :clienteId
+        ORDER BY h.fechaCambio DESC, h.id DESC
+        """
+    )
+    fun observarHistorialCliente(
+        pedidoId: Int,
+        clienteId: Int
+    ): Flow<List<HistorialPedidoEntity>>
+
 }

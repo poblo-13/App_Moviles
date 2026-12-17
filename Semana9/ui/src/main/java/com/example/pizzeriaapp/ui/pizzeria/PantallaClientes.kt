@@ -365,7 +365,10 @@ private fun FormularioClienteDialog(
                         preferencias = it
                     },
                     label = {
-                        Text("Preferencias de compra")
+                        Text("Preferencias de compra (opcional)")
+                    },
+                    placeholder = {
+                        Text("Ej: sin aceitunas, prefiere tamaño familiar")
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !procesando

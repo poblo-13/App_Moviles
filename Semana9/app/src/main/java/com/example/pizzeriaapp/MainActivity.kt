@@ -1,5 +1,10 @@
 package com.example.pizzeriaapp
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
@@ -20,6 +25,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -114,6 +120,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        NotificadorPedidos.crearCanal(this)
 
         ContextCompat.registerReceiver(
             this,
@@ -126,7 +133,32 @@ class MainActivity : ComponentActivity() {
             PizzeriaAppTheme {
                 var pantallaActual by rememberSaveable { mutableStateOf(0) }
 
+                // Solicitar permiso solo al entrar en Pedidos por primera vez.
+                // En Android 12 y anteriores este permiso no es necesario.
+                var permisoSolicitado by rememberSaveable { mutableStateOf(false) }
+                val lanzadorPermiso = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { _ ->
+                    // Si se rechaza, los pedidos siguen funcionando sin notificaciones.
+                }
+
                 val usuario = autenticacionViewModel.usuarioActual
+
+                LaunchedEffect(usuario?.rol, pantallaActual) {
+                    if (usuario?.rol == "ADMIN" &&
+                        pantallaActual == 1 &&
+                        !permisoSolicitado &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        permisoSolicitado = true
+                        lanzadorPermiso.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+
                 val codigoPendiente =
                     autenticacionViewModel.codigoRecuperacionPendiente
 
@@ -193,7 +225,17 @@ class MainActivity : ComponentActivity() {
                         ) {
                             when (pantallaActual) {
                                 0 -> PantallaClientes(viewModel = clientesViewModel)
-                                1 -> PantallaPedidos(viewModel = pedidosViewModel)
+                                1 -> PantallaPedidos(
+                                    viewModel = pedidosViewModel,
+                                    onEstadoActualizado = { pedido, nuevoEstado ->
+                                        NotificadorPedidos.notificarCambio(
+                                            context = this@MainActivity,
+                                            pedidoId = pedido.id,
+                                            tipoPizza = pedido.tipoPizza,
+                                            nuevoEstado = nuevoEstado
+                                        )
+                                    }
+                                )
                                 2 -> PantallaRepartidores(viewModel = pedidosViewModel)
                             }
                         }
@@ -236,7 +278,7 @@ class MainActivity : ComponentActivity() {
                             Text("Sesión iniciada como cliente.")
                             Text(
                                 "El portal personal para consultar pedidos " +
-                                        "y promociones estará disponible en la próxima etapa."
+                                    "y promociones estará disponible en la próxima etapa."
                             )
                         }
                     }

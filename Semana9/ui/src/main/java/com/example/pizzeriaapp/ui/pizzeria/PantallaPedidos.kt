@@ -21,7 +21,10 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun PantallaPedidos(viewModel: PedidosViewModel) {
+fun PantallaPedidos(
+    viewModel: PedidosViewModel,
+    onEstadoActualizado: (Pedido, EstadoPedido) -> Unit = { _, _ -> }
+) {
 
     val scope = rememberCoroutineScope()
     var mostrarFormulario by remember { mutableStateOf(false) }
@@ -203,7 +206,7 @@ fun PantallaPedidos(viewModel: PedidosViewModel) {
                                             mostrarRepartidores = true
                                         },
                                         enabled = !viewModel.procesando &&
-                                                disponibles.isNotEmpty()
+                                            disponibles.isNotEmpty()
                                     ) {
                                         Text(
                                             if (pedido.repartidorId == null) {
@@ -241,7 +244,7 @@ fun PantallaPedidos(viewModel: PedidosViewModel) {
                                 if (disponibles.isEmpty()) {
                                     Text(
                                         text = "No hay repartidores disponibles. " +
-                                                "Activa uno en la pestaña Repartidores.",
+                                            "Activa uno en la pestaña Repartidores.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.error
                                     )
@@ -432,7 +435,7 @@ fun PantallaPedidos(viewModel: PedidosViewModel) {
                     Text("Pizza: ${pedido.tipoPizza}")
                     Text(
                         "Esta acción es permanente: también se eliminará " +
-                                "el historial de estados de este pedido."
+                            "el historial de estados de este pedido."
                     )
                     viewModel.mensajeError?.let { error ->
                         Text(error, color = MaterialTheme.colorScheme.error)
@@ -508,7 +511,7 @@ fun PantallaPedidos(viewModel: PedidosViewModel) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             "¿Cambiar el pedido #${pedido.id} de " +
-                                    "${pedido.estado.descripcion} a ${nuevoEstado.descripcion}?"
+                                "${pedido.estado.descripcion} a ${nuevoEstado.descripcion}?"
                         )
                         viewModel.mensajeError?.let { error ->
                             Text(
@@ -530,6 +533,8 @@ fun PantallaPedidos(viewModel: PedidosViewModel) {
                                     observaciones = "Cambio desde gestión de pedidos"
                                 )
                                 if (actualizado) {
+                                    // Solo notificamos cambios confirmados y guardados en Room.
+                                    onEstadoActualizado(pedido, nuevoEstado)
                                     pedidoParaCambiarEstado = null
                                 }
                             }
